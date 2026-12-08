@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DevSprint — подготовка к собеседованию</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#080808',      // самый дальний фон
+            graphite: '#141414',  // карточки, шапка, меню
+            line: '#262626',      // рамки и пустые треки
+            muted: '#8c8c8c',     // второстепенный текст
+            accent: '#9B5CFF',    // основной акцент
+            accent2: '#00F5FF',   // вторичный акцент
+            lime: '#AAFF00',      // редкий третий акцент, только стрик
+            danger: '#FF0055',    // ошибки
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style type="text/tailwindcss">
+    @layer components {
+      .card { @apply bg-graphite border border-line rounded-2xl; }
+      .section-title { @apply text-xs font-semibold text-muted uppercase tracking-wider; }
+    }
+  </style>
+  <style>
+    [x-cloak] { display: none !important; }
+    body {
+      background: #080808;
+      color: #f5f5f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+    nav { padding-bottom: env(safe-area-inset-bottom); }
+    .nav-item { color: #8c8c8c; }
+    .nav-item.active { color: #9B5CFF; }
+    .heatmap-scroll { scrollbar-width: none; }
+    .heatmap-scroll::-webkit-scrollbar { display: none; }
+    .fade-enter { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24" x-data="app()" x-init="init()">
+
+  <div x-show="loading" class="fixed inset-0 z-50 flex items-center justify-center bg-void">
+    <div class="text-center">
+      <div class="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="text-sm text-muted">Загрузка</p>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-40 bg-graphite border-b border-line px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center font-bold text-sm text-white">DS</div>
+      <span class="font-semibold text-sm">DevSprint</span>
+    </div>
+    <div class="flex items-center gap-3 text-xs">
+      <span class="flex items-center gap-1 text-lime font-medium">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2c.5 2.5-1 4-1 6 0 1.5 1 2.5 1 2.5s1-1 1-2.5c0-2-1.5-3.5-1-6zm0 0c2 1.5 4 4 4 7a4 4 0 11-8 0c0-3 2-5.5 4-7z"/></svg>
+        <span x-text="profile.current_streak || 0"></span>
+      </span>
+      <span class="px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-semibold" x-text="profile.rank_name || 'Trainee'"></span>
+    </div>
+  </header>
+
+  <main class="px-4 pt-4 space-y-4">
+
+    <!-- Главная -->
+    <section x-show="tab === 'home'" x-cloak class="fade-enter space-y-4">
+      <div class="card p-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-accent flex items-center justify-center text-xl font-bold text-white">
+            <span x-text="(profile.first_name || profile.username || 'U')[0].toUpperCase()"></span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h2 class="font-bold text-lg truncate" x-text="profile.first_name || profile.username || 'Пользователь'"></h2>
+            <p class="text-xs text-muted truncate">@<span x-text="profile.username || 'user'"></span></p>
+            <div class="mt-2 flex items-center gap-2">
+              <div class="flex-1 h-2 bg-line rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-accent transition-all duration-500" :style="`width: ${expProgress}%`"></div>
+              </div>
+              <span class="text-[10px] text-muted whitespace-nowrap" x-text="`${profile.exp || 0} EXP`"></span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-3 gap-2">
+          <div class="bg-void rounded-xl p-2.5 text-center">
+            <p class="text-lg font-bold text-accent" x-text="profile.current_streak || 0"></p>
+            <p class="text-[10px] text-muted">Стрик</p>
+          </div>
+          <div class="bg-void rounded-xl p-2.5 text-center">
+            <p class="text-lg font-bold text-accent2" x-text="profile.max_streak || 0"></p>
+            <p class="text-[10px] text-muted">Рекорд</p>
+          </div>
+          <div class="bg-void rounded-xl p-2.5 text-center">
+            <p class="text-lg font-bold" x-text="profile.streak_shields || 0"></p>
+            <p class="text-[10px] text-muted">Заморозки</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="section-title mb-2">Карты знаний</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <template x-for="t in topics" :key="t.topic_slug">
+            <div class="card p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-semibold text-sm" x-text="t.topic_name"></span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-line text-muted" x-text="'Lvl ' + t.current_level"></span>
+              </div>
+              <div class="h-1.5 bg-line rounded-full overflow-hidden mb-1.5">
+                <div class="h-full rounded-full bg-accent transition-all"
+                     :style="`width: ${Math.min(100, (t.current_level / 5) * 100)}%`"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-muted">
+                <span x-text="`${t.accuracy_percent || 0}% точность`"></span>
+                <span x-text="`${t.total_answered || 0} вопр.`"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <button type="button" @click="openMistakes()" class="card p-4 flex items-center gap-3 w-full text-left">
+        <div class="w-10 h-10 rounded-xl bg-void border border-line flex items-center justify-center shrink-0 text-danger">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-sm">Работа над ошибками</p>
+          <p class="text-[11px] text-muted">
+            <span x-text="mistakesSummary.unique_questions || 0"></span> вопросов ·
+            <span x-text="mistakesSummary.total_mistakes || 0"></span> попыток
+          </p>
+        </div>
+        <svg class="w-4 h-4 text-muted shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+
+      <div class="card p-4 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shrink-0 text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <div class="flex-1">
+          <p class="font-medium text-sm">Тренируйся в боте</p>
+          <p class="text-[11px] text-muted">Адаптивные вопросы и экспресс-собеседование</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Активность -->
+    <section x-show="tab === 'activity'" x-cloak class="fade-enter space-y-4">
+      <h3 class="section-title">Календарь активности</h3>
+      <div class="card p-4">
+        <p class="text-xs text-muted mb-3">
+          За год: <span class="text-white font-medium" x-text="heatmapTotal"></span>
+        </p>
+        <div class="heatmap-scroll overflow-x-auto" x-ref="heatmapScroll">
+          <div class="flex gap-[3px] w-max">
+            <template x-for="(week, wi) in heatmapWeeks" :key="wi">
+              <div class="flex flex-col gap-[3px]">
+                <template x-for="(day, di) in week" :key="di">
+                  <div class="w-[11px] h-[11px] rounded-[2px]"
+                       :class="day.empty && 'opacity-0'"
+                       :style="`background: ${heatColors[day.level]}`"
+                       :title="day.title"></div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-1 mt-3 text-[10px] text-muted">
+          <span>Меньше</span>
+          <template x-for="c in heatColors" :key="c">
+            <div class="w-3 h-3 rounded-sm" :style="`background: ${c}`"></div>
+          </template>
+          <span>Больше</span>
+        </div>
+      </div>
+
+      <h3 class="section-title">EXP за последние 7 дней</h3>
+      <div class="card p-4">
+        <div class="h-44"><canvas id="weeklyChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Темы -->
+    <section x-show="tab === 'topics'" x-cloak class="fade-enter space-y-4">
+      <h3 class="section-title">Прогресс по темам</h3>
+      <template x-for="t in topics" :key="t.topic_slug">
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-void border border-line text-accent flex items-center justify-center text-lg font-bold"
+                   x-text="t.topic_name[0]"></div>
+              <div>
+                <p class="font-semibold" x-text="t.topic_name"></p>
+                <p class="text-[11px] text-muted" x-text="levelName(t.current_level)"></p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold" x-text="t.current_level"></p>
+              <p class="text-[10px] text-muted">из 5</p>
+            </div>
+          </div>
+          <div class="flex gap-1 mb-3">
+            <template x-for="lvl in [1,2,3,4,5]" :key="lvl">
+              <div class="flex-1 h-2 rounded-full" :class="lvl <= t.current_level ? 'bg-accent' : 'bg-line'"></div>
+            </template>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-void rounded-lg p-2">
+              <p class="text-muted text-[10px]">Решено</p>
+              <p class="font-semibold" x-text="t.total_answered || 0"></p>
+            </div>
+            <div class="bg-void rounded-lg p-2">
+              <p class="text-muted text-[10px]">Точность</p>
+              <p class="font-semibold" x-text="(t.accuracy_percent || 0) + '%'"></p>
+            </div>
+          </div>
+        </div>
+      </template>
+    </section>
+
+    <!-- Рейтинг -->
+    <section x-show="tab === 'leaderboard'" x-cloak class="fade-enter space-y-4">
+      <div class="flex gap-1 p-1 card rounded-xl">
+        <button @click="lbTab = 'exp'" class="flex-1 py-2 rounded-lg text-xs font-medium transition"
+                :class="lbTab === 'exp' ? 'bg-accent text-white' : 'text-muted'">За всё время</button>
+        <button @click="lbTab = 'week'" class="flex-1 py-2 rounded-lg text-xs font-medium transition"
+                :class="lbTab === 'week' ? 'bg-accent text-white' : 'text-muted'">За неделю</button>
+        <button @click="lbTab = 'streak'" class="flex-1 py-2 rounded-lg text-xs font-medium transition"
+                :class="lbTab === 'streak' ? 'bg-accent text-white' : 'text-muted'">Стрики</button>
+      </div>
+
+      <div class="card !border-accent rounded-xl p-3 flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center text-sm font-bold" x-text="myRank"></div>
+        <div class="flex-1">
+          <p class="text-sm font-medium">Вы</p>
+          <p class="text-[11px] text-muted" x-text="myRankLabel"></p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <template x-for="(u, i) in currentLeaderboard" :key="u.telegram_id">
+          <div class="card rounded-xl p-3 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
+                 :class="{
+                   'bg-accent text-white': i === 0,
+                   'bg-line text-white': i === 1 || i === 2,
+                   'bg-void text-muted': i > 2
+                 }"
+                 x-text="u.rank"></div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium truncate" x-text="u.username || 'user_' + u.telegram_id"></p>
+              <p class="text-[11px] text-muted" x-text="lbValue(u)"></p>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Ошибки -->
+    <section x-show="tab === 'mistakes'" x-cloak class="fade-enter space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="section-title mb-0">Работа над ошибками</h3>
+        <button type="button" @click="fetchMistakes()" class="text-[11px] text-accent">Обновить</button>
+      </div>
+
+      <div class="card p-3 grid grid-cols-2 gap-2">
+        <div class="bg-void rounded-xl p-2.5 text-center">
+          <p class="text-lg font-bold text-danger" x-text="mistakesSummary.unique_questions || 0"></p>
+          <p class="text-[10px] text-muted">Вопросов</p>
+        </div>
+        <div class="bg-void rounded-xl p-2.5 text-center">
+          <p class="text-lg font-bold" x-text="mistakesSummary.total_mistakes || 0"></p>
+          <p class="text-[10px] text-muted">Всего ошибок</p>
+        </div>
+      </div>
+
+      <div class="flex gap-1 overflow-x-auto pb-1" x-show="(mistakesSummary.by_topic || []).length">
+        <button type="button" @click="mistakesTopic = ''; fetchMistakes()"
+                class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium border transition"
+                :class="!mistakesTopic ? 'border-accent text-accent bg-accent/10' : 'border-line text-muted'">Все</button>
+        <template x-for="t in (mistakesSummary.by_topic || [])" :key="t.topic_slug">
+          <button type="button" @click="mistakesTopic = t.topic_slug; fetchMistakes()"
+                  class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium border transition"
+                  :class="mistakesTopic === t.topic_slug ? 'border-accent text-accent bg-accent/10' : 'border-line text-muted'"
+                  x-text="`${t.topic_name} · ${t.count}`"></button>
+        </template>
+      </div>
+
+      <div x-show="mistakesLoading" class="text-center text-sm text-muted py-8">Загрузка…</div>
+
+      <div x-show="!mistakesLoading && mistakes.length === 0" class="card p-6 text-center">
+        <p class="text-sm font-medium">Пока без ошибок</p>
+        <p class="text-[11px] text-muted mt-1">Неверные ответы из тренировки появятся здесь</p>
+      </div>
+
+      <div class="space-y-3" x-show="!mistakesLoading">
+        <template x-for="m in mistakes" :key="m.answer_id">
+          <div class="card p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] text-muted">
+                  <span x-text="m.topic_name"></span>
+                  · <span x-text="m.difficulty_label || ('Lvl ' + m.difficulty)"></span>
+                </p>
+                <p class="font-medium text-sm mt-1 leading-snug" x-text="m.question_text"></p>
+              </div>
+            </div>
+
+            <pre x-show="m.code_snippet" class="text-[11px] leading-relaxed bg-void border border-line rounded-xl p-3 overflow-x-auto whitespace-pre-wrap font-mono text-muted" x-text="m.code_snippet"></pre>
+
+            <div class="space-y-1.5 text-xs">
+              <div class="flex gap-2">
+                <span class="text-muted shrink-0">Ваш ответ</span>
+                <span class="text-danger" x-text="m.selected_option_text || '—'"></span>
+              </div>
+              <div class="flex gap-2">
+                <span class="text-muted shrink-0">Верно</span>
+                <span class="text-accent2" x-text="m.correct_option_text || '—'"></span>
+              </div>
+            </div>
+
+            <div x-show="m.explanation" class="text-[12px] leading-relaxed text-muted border-t border-line pt-3" x-text="m.explanation"></div>
+
+            <a x-show="m.doc_url" :href="m.doc_url" target="_blank" rel="noopener"
+               class="inline-block text-[11px] text-accent">Документация</a>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Ещё: ачивки и поддержка -->
+    <section x-show="tab === 'more'" x-cloak class="fade-enter space-y-4">
+      <h3 class="section-title">Ачивки</h3>
+      <div class="grid grid-cols-3 gap-3">
+        <template x-for="a in achievements" :key="a.code">
+          <div class="card p-3 text-center" :class="a.earned ? '!border-accent' : 'opacity-50'">
+            <svg class="w-6 h-6 mx-auto mb-1.5" :class="a.earned ? 'text-accent' : 'text-muted'"
+                 fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                 viewBox="0 0 24 24" x-html="icons[a.icon]"></svg>
+            <p class="text-[11px] font-medium leading-tight" x-text="a.title"></p>
+            <p class="text-[9px] text-muted mt-0.5" x-text="a.earned ? 'Получено' : 'Не получено'"></p>
+          </div>
+        </template>
+      </div>
+
+      <h3 class="section-title pt-2">Поддержка</h3>
+      <div class="card p-4 space-y-3">
+        <input x-model="ticket.subject" type="text" placeholder="Тема обращения"
+               class="w-full bg-void border border-line rounded-xl px-3 py-2.5 text-sm outline-none focus:border-accent transition" />
+        <textarea x-model="ticket.message" rows="3" placeholder="Опишите проблему"
+                  class="w-full bg-void border border-line rounded-xl px-3 py-2.5 text-sm outline-none focus:border-accent transition resize-none"></textarea>
+        <button @click="sendTicket()" :disabled="ticketSending"
+                class="w-full py-3 rounded-xl font-semibold text-sm text-white bg-accent transition active:opacity-80 disabled:opacity-50">
+          <span x-text="ticketSending ? 'Отправка...' : 'Отправить'"></span>
+        </button>
+        <p x-show="ticketStatus" class="text-xs text-center" :class="ticketOk ? 'text-accent2' : 'text-danger'" x-text="ticketStatus"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="fixed bottom-0 inset-x-0 bg-graphite border-t border-line px-2">
+    <div class="flex justify-around py-2">
+      <button @click="tab = 'home'" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'home' && 'active'">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z"/></svg>
+        <span class="text-[10px]">Главная</span>
+      </button>
+      <button @click="openActivity()" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'activity' && 'active'">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[10px]">Активность</span>
+      </button>
+      <button @click="tab = 'topics'" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'topics' && 'active'">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[10px]">Темы</span>
+      </button>
+      <button @click="tab = 'leaderboard'" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'leaderboard' && 'active'">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        <span class="text-[10px]">Рейтинг</span>
+      </button>
+      <button @click="openMistakes()" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'mistakes' && 'active'">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v5M12 16h.01"/></svg>
+        <span class="text-[10px]">Ошибки</span>
+      </button>
+      <button @click="tab = 'more'" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'more' && 'active'">
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+        <span class="text-[10px]">Ещё</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // Локально API крутится на 8000, на проде TMA отдаётся с того же домена
+    const API_BASE = /localhost|127\.0\.0\.1/.test(window.location.origin)
+      ? 'http://127.0.0.1:8000'
+      : window.location.origin;
+
+    // Иконки ачивок (24x24, линия). Заменяются без правок вёрстки.
+    const ICONS = {
+      flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+      bolt: '<path d="M13 10V3L4 14h7v7l9-11h-7z"/>',
+      calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+      code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+      database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+      check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+      star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+      target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+      grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    };
+
+    // Дата в локальном часовом поясе. toISOString() даёт UTC и сдвигает день.
+    function dateKey(d) {
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${m}-${day}`;
+    }
+
+    function plural(n, forms) {
+      const a = Math.abs(n) % 100, b = a % 10;
+      if (a > 10 && a < 20) return forms[2];
+      if (b > 1 && b < 5) return forms[1];
+      if (b === 1) return forms[0];
+      return forms[2];
+    }
+
+    function app() {
+      return {
+        loading: true,
+        tab: 'home',
+        lbTab: 'exp',
+        profile: {},
+        topics: [],
+        heatmap: [],
+        heatmapWeeks: [],
+        heatmapTotal: '',
+        leaderboard: { top_exp: [], weekly_sprint: [], top_streaks: [], current_user_ranks: {} },
+        chart: null,
+        ticket: { subject: '', message: '' },
+        ticketSending: false,
+        ticketStatus: '',
+        ticketOk: false,
+        icons: ICONS,
+        // от пустого дня к самому активному
+        heatColors: ['#262626', '#3C2A5A', '#5E3C95', '#7D4CBB', '#9B5CFF'],
+        achievements: [
+          { code: 'first_answer', title: 'Первый шаг', icon: 'flag', earned: true },
+          { code: 'streak_7', title: 'Неделя подряд', icon: 'bolt', earned: true },
+          { code: 'streak_30', title: 'Месяц подряд', icon: 'calendar', earned: false },
+          { code: 'python_mid', title: 'Python Middle', icon: 'code', earned: false },
+          { code: 'sql_master', title: 'SQL Master', icon: 'database', earned: false },
+          { code: 'interview_pass', title: 'Прошёл собес', icon: 'check', earned: false },
+          { code: 'exp_1000', title: '1000 EXP', icon: 'star', earned: true },
+          { code: 'perfect_10', title: '10 из 10', icon: 'target', earned: false },
+          { code: 'all_topics', title: 'Все темы', icon: 'grid', earned: false },
+        ],
+
+        get expProgress() {
+          // уровень каждые 500 EXP
+          return ((this.profile.exp || 0) % 500) / 5;
+        },
+        get currentLeaderboard() {
+          if (this.lbTab === 'week') return this.leaderboard.weekly_sprint || [];
+          if (this.lbTab === 'streak') return this.leaderboard.top_streaks || [];
+          return this.leaderboard.top_exp || [];
+        },
+        get myRank() {
+          const r = this.leaderboard.current_user_ranks || {};
+          if (this.lbTab === 'streak') return r.streak_rank || '—';
+          if (this.lbTab === 'week') return '—';
+          return r.exp_rank || '—';
+        },
+        get myRankLabel() {
+          if (this.lbTab === 'week') return `Недельный EXP: ${this.leaderboard.current_user_ranks?.weekly_exp || 0}`;
+          if (this.lbTab === 'streak') return `Стрик: ${this.profile.current_streak || 0} дн.`;
+          return `Всего EXP: ${this.profile.exp || 0}`;
+        },
+
+        levelName(lvl) {
+          return { 1: 'Trainee', 2: 'Junior-', 3: 'Junior', 4: 'Junior+', 5: 'Middle' }[lvl] || 'Trainee';
+        },
+        lbValue(u) {
+          if (this.lbTab === 'week') return `${u.weekly_exp || 0} EXP / нед.`;
+          if (this.lbTab === 'streak') return `${u.current_streak || 0} дн.`;
+          return `${u.exp || 0} EXP · Lvl ${u.level || '?'}`;
+        },
+
+        async init() {
+          const tg = window.Telegram?.WebApp;
+          if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.setHeaderColor('#141414');
+            tg.setBackgroundColor('#080808');
+          }
+          try {
+            await Promise.all([
+              this.fetchProfile(),
+              this.fetchTopics(),
+              this.fetchHeatmap(),
+              this.fetchLeaderboard(),
+              this.fetchMistakesSummary(),
+            ]);
+          } catch (e) {
+            console.error('API error', e);
+          } finally {
+            this.loading = false;
+            this.buildHeatmap();
+          }
+        },
+
+        async api(path, options = {}) {
+          const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+          const initData = window.Telegram?.WebApp?.initData;
+          if (initData) headers['X-Telegram-Init-Data'] = initData;
+          const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        },
+
+        async fetchProfile() { this.profile = await this.api('/api/user/profile'); },
+        async fetchTopics() { this.topics = await this.api('/api/topics/progress'); },
+        async fetchHeatmap() { this.heatmap = await this.api('/api/user/heatmap'); },
+        async fetchLeaderboard() { this.leaderboard = await this.api('/api/leaderboard'); },
+
+        async fetchMistakesSummary() {
+          try {
+            this.mistakesSummary = await this.api('/api/user/mistakes/summary');
+          } catch (e) {
+            this.mistakesSummary = { total_mistakes: 0, unique_questions: 0, by_topic: [] };
+          }
+        },
+
+        async fetchMistakes() {
+          this.mistakesLoading = true;
+          try {
+            const q = this.mistakesTopic ? `?topic=${encodeURIComponent(this.mistakesTopic)}&limit=30` : '?limit=30';
+            const data = await this.api('/api/user/mistakes' + q);
+            this.mistakes = data.mistakes || [];
+          } catch (e) {
+            this.mistakes = [];
+          } finally {
+            this.mistakesLoading = false;
+          }
+        },
+
+        openMistakes() {
+          this.tab = 'mistakes';
+          this.fetchMistakes();
+          this.fetchMistakesSummary();
+        },
+
+        openActivity() {
+          this.tab = 'activity';
+          this.$nextTick(() => {
+            this.renderChart();
+            // показываем свежие недели, а не начало года
+            const el = this.$refs.heatmapScroll;
+            if (el) el.scrollLeft = el.scrollWidth;
+          });
+        },
+
+        buildHeatmap() {
+          const counts = {};
+          let total = 0;
+          (this.heatmap || []).forEach(d => {
+            counts[d.date] = d.count;
+            total += d.count || 0;
+          });
+          this.heatmapTotal = `${total} ${plural(total, ['ответ', 'ответа', 'ответов'])}`;
+
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const start = new Date(today);
+          start.setDate(start.getDate() - 52 * 7);
+          start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // назад до понедельника
+
+          const weeks = [];
+          const cur = new Date(start);
+          while (cur <= today) {
+            const week = [];
+            for (let i = 0; i < 7; i++) {
+              if (cur > today) {
+                week.push({ empty: true, level: 0, title: '' });
+              } else {
+                const key = dateKey(cur);
+                const n = counts[key] || 0;
+                const level = n >= 10 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
+                week.push({ level, title: `${key}: ${n} ${plural(n, ['ответ', 'ответа', 'ответов'])}` });
+              }
+              cur.setDate(cur.getDate() + 1);
+            }
+            weeks.push(week);
+          }
+          this.heatmapWeeks = weeks;
+        },
+
+        renderChart() {
+          const canvas = document.getElementById('weeklyChart');
+          if (!canvas) return;
+          if (this.chart) this.chart.destroy();
+
+          const expByDate = {};
+          (this.heatmap || []).forEach(d => {
+            expByDate[d.date] = (expByDate[d.date] || 0) + (d.exp_earned || 0);
+          });
+
+          const names = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+          const labels = [], values = [];
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            labels.push(names[d.getDay()]);
+            values.push(expByDate[dateKey(d)] || 0);
+          }
+
+          Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+          Chart.defaults.color = '#8c8c8c';
+
+          this.chart = new Chart(canvas, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [{
+                data: values,
+                // сегодняшний день ярче остальных
+                backgroundColor: values.map((_, i) => i === 6 ? '#9B5CFF' : '#5E3C95'),
+                borderRadius: 4,
+                maxBarThickness: 28,
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: '#080808',
+                  borderColor: '#262626',
+                  borderWidth: 1,
+                  displayColors: false,
+                  callbacks: { label: ctx => `${ctx.parsed.y} EXP` }
+                }
+              },
+              scales: {
+                x: { grid: { display: false }, border: { display: false } },
+                y: {
+                  beginAtZero: true,
+                  ticks: { precision: 0, maxTicksLimit: 5 },
+                  grid: { color: '#262626' },
+                  border: { display: false }
+                }
+              }
+            }
+          });
+        },
+
+        async sendTicket() {
+          if (!this.ticket.subject.trim() || !this.ticket.message.trim()) {
+            this.ticketStatus = 'Заполните тему и сообщение';
+            this.ticketOk = false;
+            return;
+          }
+          this.ticketSending = true;
+          this.ticketStatus = '';
+          try {
+            await this.api('/api/support/ticket', {
+              method: 'POST',
+              body: JSON.stringify(this.ticket),
+            });
+            this.ticketStatus = 'Тикет отправлен';
+            this.ticketOk = true;
+            this.ticket = { subject: '', message: '' };
+          } catch (e) {
+            this.ticketStatus = 'Не получилось отправить. Попробуйте позже';
+            this.ticketOk = false;
+          } finally {
+            this.ticketSending = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
