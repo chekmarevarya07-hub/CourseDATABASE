@@ -1,46 +1,73 @@
-import sys
-import django
 import asyncio
-import os
-from pathlib import Path
-from aiogram import Bot, Dispatcher
-from dotenv import load_dotenv
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
-env_path = PROJECT_ROOT / ".env"
-load_dotenv(env_path)
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-django.setup()
-from handlers.start import router as start_router
-from handlers.training import router as training_router
-from middlewares.registration import UserRegistrationMiddleware
 import logging
-from middlewares.logging import LoggingMiddleware
-from handlers.interview import router as interview_router
-from handlers.admin import router as admin_router
-from handlers.settings import router as settings_router
-from handlers.mini_app import router as mini_app_router
-from handlers.mistakes import router as mistakes_router
+import os
+import sys
+from pathlib import Path
+
+import django
+from aiogram import Bot, Dispatcher
+from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from django.utils import timezone
-from tasks.notifications import (
-    send_daily_boost,
-    send_streak_warning
-)
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+env_path = PROJECT_ROOT / ".env"
+load_dotenv(env_path)
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+
+from handlers.admin import router as admin_router
+from handlers.interview import router as interview_router
+from handlers.mini_app import router as mini_app_router
+from handlers.mistakes import router as mistakes_router
+from handlers.settings import router as settings_router
+from handlers.start import router as start_router
+from handlers.training import router as training_router
+from middlewares.logging import LoggingMiddleware
+from middlewares.registration import UserRegistrationMiddleware
+from tasks.notifications import send_daily_boost, send_streak_warning
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 if not BOT_TOKEN:
     raise RuntimeError("Токен бота не найден в файле .env")
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-async def main():
+
+async def healthcheck(request: web.Request) -> web.Response:
+    """Простой ответ для проверки доступности сервиса (Render health / ping)."""
+    return web.Response(text="OK", status=200)
+
+
+async def start_http_server() -> web.AppRunner:
+    """Запускает HTTP-сервер на 0.0.0.0 и порту из окружения PORT."""
+    port = int(os.getenv("PORT", "10000"))
+    app = web.Application()
+    app.router.add_get("/", healthcheck)
+    app.router.add_get("/health", healthcheck)
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, host="0.0.0.0", port=port)
+    await site.start()
+    logger.info("HTTP server started on 0.0.0.0:%s", port)
+    return runner
+
+
+async def main() -> None:
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher()
-    logging.basicConfig(level=logging.INFO)
+
     dp.message.middleware(UserRegistrationMiddleware())
     dp.callback_query.middleware(UserRegistrationMiddleware())
     dp.message.outer_middleware(LoggingMiddleware())
     dp.callback_query.outer_middleware(LoggingMiddleware())
+
     dp.include_router(start_router)
     dp.include_router(training_router)
     dp.include_router(mistakes_router)
@@ -49,9 +76,7 @@ async def main():
     dp.include_router(settings_router)
     dp.include_router(mini_app_router)
 
-    scheduler = AsyncIOScheduler(
-        timezone=timezone.get_default_timezone()
-    )
+    scheduler = AsyncIOScheduler(timezone=timezone.get_default_timezone())
     scheduler.add_job(
         send_daily_boost,
         trigger="cron",
@@ -59,7 +84,7 @@ async def main():
         args=[bot],
         id="daily_boost",
         max_instances=1,
-        coalesce=True
+        coalesce=True,
     )
     scheduler.add_job(
         send_streak_warning,
@@ -68,13 +93,20 @@ async def main():
         args=[bot],
         id="streak_warning",
         max_instances=1,
-        coalesce=True
+        coalesce=True,
     )
     scheduler.start()
+
+    http_runner = await start_http_server()
 
     try:
         await dp.start_polling(bot)
     finally:
-        scheduler.shutdown(wait=False)
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
+        await http_runner.cleanup()
+        await bot.session.close()
+
+
 if __name__ == "__main__":
     asyncio.run(main())

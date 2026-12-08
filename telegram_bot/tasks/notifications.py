@@ -1,13 +1,16 @@
 import logging
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
+
 from aiogram.exceptions import TelegramAPIError
 from asgiref.sync import sync_to_async
 from django.utils import timezone
+
 from bot_preferences.models import BotNotificationSettings
 from core.models import Question, UserAnswer
 
 logger = logging.getLogger(__name__)
+
 
 @sync_to_async
 def get_due_boosts():
@@ -113,31 +116,36 @@ def mark_sent(pref_id, field, local_date):
 
 
 async def send_daily_boost(bot):
-    recipients, text = await get_due_boosts()
+    try:
+        recipients, text = await get_due_boosts()
 
-    if not text:
-        return
+        if not text:
+            return
 
-    for pref_id, telegram_id, date in recipients:
-        try:
-            await bot.send_message(telegram_id, text)
-            await mark_sent(pref_id, "last_daily_date", date)
-        except TelegramAPIError:
-            logger.exception("Ошибка отправки утреннего буста")
+        for pref_id, telegram_id, date in recipients:
+            try:
+                await bot.send_message(telegram_id, text)
+                await mark_sent(pref_id, "last_daily_date", date)
+            except TelegramAPIError:
+                logger.exception("Ошибка отправки утреннего буста пользователю %s", telegram_id)
+    except Exception:
+        logger.exception("Критическая ошибка в задаче send_daily_boost")
 
 
 async def send_streak_warning(bot):
-    recipients = await get_due_streaks()
+    try:
+        recipients = await get_due_streaks()
 
-    for pref_id, telegram_id, date in recipients:
-        try:
-            await bot.send_message(
-                telegram_id,
-                "Спасение стрика DevSprint!\n\n"
-                "Ты ещё не тренировался сегодня. "
-                "Пройди тренировку, чтобы сохранить серию!"
-            )
-            await mark_sent(pref_id, "last_streak_date", date)
-        except TelegramAPIError:
-            logger.exception("Ошибка отправки предупреждения")
-
+        for pref_id, telegram_id, date in recipients:
+            try:
+                await bot.send_message(
+                    telegram_id,
+                    "Спасение стрика DevSprint!\n\n"
+                    "Ты ещё не тренировался сегодня. "
+                    "Пройди тренировку, чтобы сохранить серию!"
+                )
+                await mark_sent(pref_id, "last_streak_date", date)
+            except TelegramAPIError:
+                logger.exception("Ошибка отправки предупреждения пользователю %s", telegram_id)
+    except Exception:
+        logger.exception("Критическая ошибка в задаче send_streak_warning")

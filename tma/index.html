@@ -407,12 +407,10 @@
   </nav>
 
   <script>
-    // Локально API крутится на 8000, на проде TMA отдаётся с того же домена
     const API_BASE = /localhost|127\.0\.0\.1/.test(window.location.origin)
       ? 'http://127.0.0.1:8000'
       : window.location.origin;
 
-    // Иконки ачивок (24x24, линия). Заменяются без правок вёрстки.
     const ICONS = {
       flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
       bolt: '<path d="M13 10V3L4 14h7v7l9-11h-7z"/>',
@@ -425,7 +423,7 @@
       grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     };
 
-    // Дата в локальном часовом поясе. toISOString() даёт UTC и сдвигает день.
+    // дата в локальном часовом поясе
     function dateKey(d) {
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
