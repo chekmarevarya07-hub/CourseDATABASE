@@ -10,6 +10,7 @@ __pycache__/
 # Секреты, переменные окружения и локальная БД
 .env
 .env.*
+postgres.env
 *.sqlite3
 *.sqlite3-journal
 
