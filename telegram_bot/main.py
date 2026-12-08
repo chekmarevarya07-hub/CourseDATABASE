@@ -47,7 +47,7 @@ async def healthcheck(request: web.Request) -> web.Response:
 async def start_http_server() -> web.AppRunner:
     """Запускает HTTP-сервер HTML из папки TMA"""
     port = int(os.getenv("PORT", "10000"))
-    tma_dir = PROJECT_ROOT / "TMA"
+    tma_dir = PROJECT_ROOT / "tma"
 
     async def serve_index(request: web.Request) -> web.Response:
         for filename in ("index.html"):
@@ -69,7 +69,7 @@ async def start_http_server() -> web.AppRunner:
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=port)
     await site.start()
-    logger.info("HTTP server started on 0.0.0.0:%s (TMA dir: %s)", port, tma_dir)
+    logger.info("HTTP server started on 0.0.0.0:%s (tma dir: %s)", port, tma_dir)
     return runner
 
 
