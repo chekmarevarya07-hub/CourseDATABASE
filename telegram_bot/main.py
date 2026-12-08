@@ -40,22 +40,36 @@ logger = logging.getLogger(__name__)
 
 
 async def healthcheck(request: web.Request) -> web.Response:
-    """Простой ответ для проверки доступности сервиса (Render health / ping)."""
+    """Простой ответ для проверки доступности сервиса"""
     return web.Response(text="OK", status=200)
 
 
 async def start_http_server() -> web.AppRunner:
-    """Запускает HTTP-сервер на 0.0.0.0 и порту из окружения PORT."""
+    """Запускает HTTP-сервер HTML из папки TMA"""
     port = int(os.getenv("PORT", "10000"))
+    tma_dir = PROJECT_ROOT / "TMA"
+
+    async def serve_index(request: web.Request) -> web.Response:
+        for filename in ("index.html"):
+            file_path = tma_dir / filename
+            if file_path.is_file():
+                return web.FileResponse(file_path)
+        return web.Response(text="OK", status=200)
+
     app = web.Application()
-    app.router.add_get("/", healthcheck)
+    app.router.add_get("/", serve_index)
+    app.router.add_get("/tma", serve_index)
+    app.router.add_get("/tma/", serve_index)
     app.router.add_get("/health", healthcheck)
+
+    if tma_dir.is_dir():
+        app.router.add_static("/tma/", path=tma_dir, name="tma")
 
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=port)
     await site.start()
-    logger.info("HTTP server started on 0.0.0.0:%s", port)
+    logger.info("HTTP server started on 0.0.0.0:%s (TMA dir: %s)", port, tma_dir)
     return runner
 
 
