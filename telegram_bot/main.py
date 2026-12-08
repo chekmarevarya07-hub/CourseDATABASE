@@ -45,15 +45,15 @@ async def healthcheck(request: web.Request) -> web.Response:
 
 
 async def start_http_server() -> web.AppRunner:
-    """Запускает HTTP-сервер HTML из папки TMA"""
+    """Запускает HTTP-сервер HTML из папки tma"""
     port = int(os.getenv("PORT", "10000"))
     tma_dir = PROJECT_ROOT / "tma"
+    index_path = tma_dir / "index.html"
 
-    async def serve_index(request: web.Request) -> web.Response:
-        for filename in ("index.html"):
-            file_path = tma_dir / filename
-            if file_path.is_file():
-                return web.FileResponse(file_path)
+    async def serve_index(request: web.Request) -> web.StreamResponse:
+        if index_path.is_file():
+            return web.FileResponse(index_path)
+        logger.warning("index.html not found at: %s", index_path)
         return web.Response(text="OK", status=200)
 
     app = web.Application()
@@ -64,14 +64,19 @@ async def start_http_server() -> web.AppRunner:
 
     if tma_dir.is_dir():
         app.router.add_static("/tma/", path=tma_dir, name="tma")
+        app.router.add_static("/", path=tma_dir, name="tma_root")
 
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=port)
     await site.start()
-    logger.info("HTTP server started on 0.0.0.0:%s (tma dir: %s)", port, tma_dir)
+    logger.info(
+        "HTTP server started on 0.0.0.0:%s (index exists: %s, path: %s)",
+        port,
+        index_path.is_file(),
+        index_path,
+    )
     return runner
-
 
 async def main() -> None:
     bot = Bot(token=BOT_TOKEN)
