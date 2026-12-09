@@ -6,7 +6,10 @@ from keyboards.topics import topics_menu
 from keyboards.answers import create_answer_keyboard
 from services.questions import get_question_for_user, check_answer
 from states.training import TrainingStates
+from services.formatting import format_question
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from html import escape
+
 
 router = Router()
 
@@ -48,17 +51,15 @@ async def choose_topic(message: Message, state: FSMContext, db_user):
         question_id=question["id"]
     )
     await state.set_state(TrainingStates.answering_question)
-    question_text = f"Тема: {message.text}\n\n{question['text']}"
-
-    if question["code_snippet"]:
-        question_text += f"\n\nКод:\n{question['code_snippet']}"
+    question_text = format_question(question, message.text)
 
     await message.answer(
         question_text,
         reply_markup=create_answer_keyboard(
             question["options"],
             question["id"]
-        )
+        ),
+        parse_mode="HTML"
     )
 
 @router.callback_query(F.data.startswith("answer:"))
@@ -93,35 +94,31 @@ async def handle_answer(callback: CallbackQuery, state: FSMContext, db_user):
     await callback.message.edit_reply_markup(reply_markup=None)
 
     if result["is_correct"]:
-        status = "Правильно!"
+        status = "<b>Правильно!</b>"
     else:
-        status = "Неправильно."
+        status = "<b>Неправильно.</b>"
+
     response = (
         f"{status}\n\n"
-        f"Правильный ответ: {result['correct_answer']}\n\n"
-        f"Объяснение: {result['explanation']}\n\n"
-        f"Получено EXP: +{result['exp_gained']}\n"
-        f"Текущий уровень: {result['new_topic_level']}"
+        f"<b>Правильный ответ:</b> "
+        f"{escape(str(result['correct_answer']))}\n\n"
+        f"<b>Объяснение:</b>\n"
+        f"{escape(str(result['explanation']))}\n\n"
+        f"<b>Получено EXP:</b> +{result['exp_gained']}\n"
+        f"<b>Текущий уровень:</b> {result['new_topic_level']}"
     )
 
     if result["level_changed"] == "up":
-        response += "\nУровень сложности повышен!"
+        response += "\n<b>Уровень сложности повышен!</b>"
     elif result["level_changed"] == "down":
-        response += "\nУровень сложности понижен."
+        response += "\n<b>Уровень сложности понижен.</b>"
+
     response += "\n\nНажми «Следующий вопрос», чтобы продолжить."
-    next_keyboard = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="Следующий вопрос",
-                    callback_data="training:next"
-                )
-            ]
-        ]
-    )
+
     await callback.message.answer(
         response,
-        reply_markup=next_keyboard
+        reply_markup=next_keyboard,
+        parse_mode = "HTML"
     )
 
 @router.callback_query(F.data == "training:next")
@@ -158,17 +155,15 @@ async def next_training_question(
     await state.update_data(question_id=question["id"])
     await state.set_state(TrainingStates.answering_question)
 
-    question_text = f"Тема: {topic_slug.upper()}\n\n{question['text']}"
-
-    if question["code_snippet"]:
-        question_text += f"\n\nКод:\n{question['code_snippet']}"
+    question_text = format_question(question, topic_slug.upper())
 
     await callback.message.answer(
         question_text,
         reply_markup=create_answer_keyboard(
             question["options"],
             question["id"]
-        )
+        ),
+        parse_mode="HTML"
     )
 
 
