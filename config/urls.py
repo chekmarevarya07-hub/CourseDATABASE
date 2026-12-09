@@ -12,13 +12,17 @@ from core.views import (
     NextQuestionView,
     AnswerQuestionView,
     AchievementsView,
+    UserMistakesView,
+    UserMistakesSummaryView,
 )
+
 
 def tma_index(request):
     return FileResponse(
         open(settings.BASE_DIR / 'tma' / 'index.html', 'rb'),
         content_type='text/html',
     )
+
 
 urlpatterns = [
     path('', tma_index),
@@ -27,6 +31,8 @@ urlpatterns = [
     path('api/auth/telegram', TelegramAuthView.as_view(), name='auth-telegram'),
     path('api/user/profile', UserProfileView.as_view(), name='user-profile'),
     path('api/user/heatmap', UserHeatmapView.as_view(), name='user-heatmap'),
+    path('api/user/mistakes/summary', UserMistakesSummaryView.as_view(), name='user-mistakes-summary'),
+    path('api/user/mistakes', UserMistakesView.as_view(), name='user-mistakes'),
     path('api/topics/progress', TopicsProgressView.as_view(), name='topics-progress'),
     path('api/leaderboard', LeaderboardView.as_view(), name='leaderboard'),
     path('api/support/ticket', SupportTicketCreateView.as_view(), name='support-ticket'),
@@ -34,8 +40,3 @@ urlpatterns = [
     path('api/questions/answer', AnswerQuestionView.as_view(), name='questions-answer'),
     path('api/achievements', AchievementsView.as_view(), name='achievements'),
 ]
-
-
-
-
-

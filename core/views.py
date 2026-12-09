@@ -1,13 +1,13 @@
 from datetime import timedelta
 from django.utils import timezone
-from django.db.models import Sum, F
+from django.db.models import Sum, F, Count, Max
 from django.conf import settings
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated
 
-from .models import User, Topic, Question, QuestionOption, UserActivity, UserTopicProgress, Achievement, UserAchievement
+from .models import User, Topic, Question, QuestionOption, UserActivity, UserTopicProgress, Achievement, UserAchievement, UserAnswer
 from .serializers import (
     UserProfileSerializer, HeatmapItemSerializer,
     TopicProgressSerializer, SupportTicketSerializer, QuestionSerializer
@@ -17,7 +17,6 @@ from .telegram_auth import validate_telegram_init_data, TelegramMiniAppAuthentic
 
 
 class BaseTMAView(APIView):
-    """Базовый View с подключенной авторизацией Telegram Mini App."""
     authentication_classes = [TelegramMiniAppAuthentication]
 
     def get_Authenticated_user(self, request) -> User:
@@ -25,7 +24,6 @@ class BaseTMAView(APIView):
         if user is not None and isinstance(user, User) and getattr(user, 'telegram_id', None):
             return user
 
-        # Только локальная вёрстка в браузере без Telegram
         if settings.DEBUG:
             user, _ = User.objects.get_or_create(
                 telegram_id=999999999,
@@ -44,7 +42,6 @@ class BaseTMAView(APIView):
         raise NotAuthenticated('Откройте Mini App из Telegram')
 
 class TelegramAuthView(APIView):
-    """1. POST /api/auth/telegram — Валидация initData и авторизация пользователя."""
     def post(self, request):
         init_data = request.data.get('initData')
         if not init_data:
@@ -66,14 +63,12 @@ class TelegramAuthView(APIView):
 
 
 class UserProfileView(BaseTMAView):
-    """2. GET /api/user/profile — Получение профиля, уровня, опыта, стриков и доступных заморозок."""
     def get(self, request):
         user = self.get_Authenticated_user(request)
         return Response(UserProfileSerializer(user).data)
 
 
 class UserHeatmapView(BaseTMAView):
-    """3. GET /api/user/heatmap — Данные для календаря активности за последние 365 дней."""
     def get(self, request):
         user = self.get_Authenticated_user(request)
         year_ago = timezone.now().date() - timedelta(days=365)
@@ -85,10 +80,8 @@ class UserHeatmapView(BaseTMAView):
 
 
 class TopicsProgressView(BaseTMAView):
-    """4. GET /api/topics/progress — Прогресс и текущий уровень по каждой из тем (Python, SQL, Django, Git)."""
     def get(self, request):
         user = self.get_Authenticated_user(request)
-        # Гарантируем инициализацию прогресса для всех существующих в базе тем
         for topic in Topic.objects.all():
             UserTopicProgress.objects.get_or_create(user=user, topic=topic)
 
@@ -101,7 +94,7 @@ class LeaderboardView(BaseTMAView):
         current_user = self.get_Authenticated_user(request)
         week_ago = timezone.now().date() - timedelta(days=7)
 
-        # 1. Топ-50 по общему опыту (EXP)
+        # топ-50 по общему опыту
         top_exp_qs = User.objects.order_by('-exp', 'id')[:50]
         top_exp = [
             {"rank": idx + 1, "telegram_id": u.telegram_id, "username": u.username, "exp": u.exp, "level": u.global_level}
@@ -222,3 +215,91 @@ class AchievementsView(BaseTMAView):
                 "earned_at": earned.get(a.id),
             })
         return Response(data)
+
+
+class UserMistakesView(BaseTMAView):
+
+    def get(self, request):
+        user = self.get_Authenticated_user(request)
+        topic = request.query_params.get('topic')
+        try:
+            limit = min(int(request.query_params.get('limit', 20)), 50)
+        except (TypeError, ValueError):
+            limit = 20
+
+        qs = (
+            UserAnswer.objects
+            .filter(user=user, is_correct=False)
+            .select_related('question', 'question__topic', 'selected_option')
+            .order_by('-id')
+        )
+        if topic:
+            qs = qs.filter(question__topic__slug=topic)
+
+        latest_ids = (
+            qs.values('question_id')
+            .annotate(last_id=Max('id'))
+            .values_list('last_id', flat=True)
+        )
+        qs = (
+            UserAnswer.objects
+            .filter(id__in=latest_ids)
+            .select_related('question', 'question__topic', 'selected_option')
+            .order_by('-id')[:limit]
+        )
+
+        items = []
+        for ans in qs:
+            q = ans.question
+            correct = q.options.filter(is_correct=True).first()
+            difficulty_label = str(q.difficulty)
+            if hasattr(q, 'get_difficulty_display'):
+                try:
+                    difficulty_label = q.get_difficulty_display()
+                except Exception:
+                    pass
+            items.append({
+                'answer_id': ans.id,
+                'answered_at': getattr(ans, 'answered_at', None) or getattr(ans, 'created_at', None),
+                'topic_slug': q.topic.slug,
+                'topic_name': q.topic.name,
+                'difficulty': q.difficulty,
+                'difficulty_label': difficulty_label,
+                'question_id': q.id,
+                'question_text': q.text,
+                'code_snippet': q.code_snippet or '',
+                'selected_option_id': ans.selected_option_id,
+                'selected_option_text': ans.selected_option.text if ans.selected_option else None,
+                'correct_option_id': correct.id if correct else None,
+                'correct_option_text': correct.text if correct else None,
+                'explanation': q.explanation or '',
+                'doc_url': q.doc_url or '',
+            })
+        return Response({'count': len(items), 'mistakes': items})
+
+
+class UserMistakesSummaryView(BaseTMAView):
+
+    def get(self, request):
+        user = self.get_Authenticated_user(request)
+        qs = UserAnswer.objects.filter(user=user, is_correct=False)
+        total = qs.count()
+        unique_q = qs.values('question_id').distinct().count()
+        by_topic = [
+            {
+                'topic_slug': row['question__topic__slug'],
+                'topic_name': row['question__topic__name'],
+                'count': row['count'],
+            }
+            for row in (
+                qs.values('question__topic__slug', 'question__topic__name')
+                .annotate(count=Count('id'))
+                .order_by('-count')
+            )
+            if row['question__topic__slug']
+        ]
+        return Response({
+            'total_mistakes': total,
+            'unique_questions': unique_q,
+            'by_topic': by_topic,
+        })
