@@ -1,3 +1,4 @@
+from html import escape
 
 from aiogram import F, Router
 from aiogram.types import (
@@ -12,6 +13,7 @@ from services.mistakes import (
     get_mistake_question,
     check_mistake_answer,
 )
+from services.formatting import format_question
 from keyboards.main_menu import main_menu
 
 
@@ -46,19 +48,20 @@ async def send_mistake(message: Message, state: FSMContext, db_user):
 
         if reviewed_ids:
             text = (
-                "Работа над ошибками завершена!\n\n"
+                "<b>Работа над ошибками завершена!</b>\n\n"
                 "Ты повторила все доступные вопросы. "
                 "Если ошибки остались, можешь пройти их ещё раз."
             )
         else:
             text = (
-                "У тебя пока нет вопросов для повторения!\n\n"
+                "<b>У тебя пока нет вопросов для повторения!</b>\n\n"
                 "Попробуй обычную тренировку."
             )
 
         await message.answer(
             text,
-            reply_markup=main_menu
+            reply_markup=main_menu,
+            parse_mode="HTML"
         )
         return
 
@@ -66,21 +69,16 @@ async def send_mistake(message: Message, state: FSMContext, db_user):
         mistake_question_id=question["id"]
     )
 
-    text = (
-        f"Работа над ошибками\n"
-        f"Тема: {question['topic']}\n\n"
-        f"{question['text']}"
-    )
-
-    if question["code_snippet"]:
-        text += f"\n\nКод:\n{question['code_snippet']}"
+    text = "<b>Работа над ошибками</b>\n\n"
+    text += format_question(question, question["topic"])
 
     await message.answer(
         text,
         reply_markup=create_mistake_keyboard(
             question["options"],
             question["id"]
-        )
+        ),
+        parse_mode="HTML"
     )
 
 
@@ -146,22 +144,28 @@ async def handle_mistake_answer(
     await callback.message.edit_reply_markup(
         reply_markup=None
     )
+
     await callback.answer()
 
     if result["is_correct"]:
-        text = "Правильно! Ошибка исправлена."
+        text = "<b>Правильно! Ошибка исправлена.</b>"
     else:
         text = (
-            "Неправильно.\n"
+            "<b>Неправильно.</b>\n"
             "Вопрос останется в списке ошибок."
         )
 
     text += (
-        f"\n\nПравильный ответ: {result['correct_answer']}"
-        f"\n\nОбъяснение: {result['explanation']}"
+        f"\n\n<b>Правильный ответ:</b> "
+        f"{escape(str(result['correct_answer']))}"
+        f"\n\n<b>Объяснение:</b>\n"
+        f"{escape(str(result['explanation']))}"
     )
 
-    await callback.message.answer(text)
+    await callback.message.answer(
+        text,
+        parse_mode="HTML"
+    )
 
     await send_mistake(
         callback.message,
