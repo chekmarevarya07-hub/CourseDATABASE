@@ -115,6 +115,16 @@ async def handle_answer(callback: CallbackQuery, state: FSMContext, db_user):
 
     response += "\n\nНажми «Следующий вопрос», чтобы продолжить."
 
+    next_keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Следующий вопрос",
+                    callback_data="training:next"
+                )
+            ]
+        ]
+    )
     await callback.message.answer(
         response,
         reply_markup=next_keyboard,

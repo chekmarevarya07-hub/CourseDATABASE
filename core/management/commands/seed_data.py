@@ -611,9 +611,9 @@ class Command(BaseCommand):
                     continue
 
                 # перемешиваем, так как первый ответ верный
-                options = list(enumerate(item["options"]))
-                random.Random(item["text"]).shuffle(options)
-                for index, text in options:
+                answer_options = list(enumerate(item["options"]))
+                random.Random(item["text"]).shuffle(answer_options)
+                for index, text in answer_options:
                     QuestionOption.objects.create(
                         question=question,
                         text=text,

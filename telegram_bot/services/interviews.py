@@ -4,7 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 from core.models import (
     Topic, Question, QuestionOption,
-    UserTopicProgress, MockInterview, MockInterviewQuestion
+    UserTopicProgress, MockInterview, MockInterviewQuestion,
+    UserAnswer
 )
 
 TOTAL_QUESTIONS = 10
@@ -96,6 +97,13 @@ def save_interview_answer(interview_id, order, option_id, seconds):
             "is_correct",
             "time_spent_sec"
         ])
+        if not item.is_correct and option is not None:
+            UserAnswer.objects.create(
+                user=item.interview.user,
+                question=item.question,
+                selected_option=option,
+                is_correct=False
+            )
 
         return item.is_correct
 
