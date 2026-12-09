@@ -3,13 +3,11 @@ from django.http import HttpResponse
 
 
 class SimpleCorsMiddleware:
-    """Разрешает запросы к API с сайта, на котором открыт фронтенд Mini App (CORS)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        # Браузер перед запросом с заголовком Authorization сначала отправляет OPTIONS-запрос
         if request.method == 'OPTIONS' and 'HTTP_ACCESS_CONTROL_REQUEST_METHOD' in request.META:
             response = HttpResponse()
         else:

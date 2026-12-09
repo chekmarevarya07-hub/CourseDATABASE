@@ -84,7 +84,7 @@
 
     <div x-show="authError" x-cloak class="card !border-danger p-3 text-xs text-danger" x-text="authError"></div>
 
-    <!-- Главная -->
+    <!-- главная -->
     <section x-show="tab === 'home'" x-cloak class="fade-enter space-y-4">
       <div class="card p-4">
         <div class="flex items-center gap-4">
@@ -165,7 +165,7 @@
       </div>
     </section>
 
-    <!-- Активность -->
+    <!-- активность -->
     <section x-show="tab === 'activity'" x-cloak class="fade-enter space-y-4">
       <h3 class="section-title">Календарь активности</h3>
       <div class="card p-4">
@@ -201,7 +201,7 @@
       </div>
     </section>
 
-    <!-- Темы -->
+    <!-- темы -->
     <section x-show="tab === 'topics'" x-cloak class="fade-enter space-y-4">
       <h3 class="section-title">Прогресс по темам</h3>
       <template x-for="t in topics" :key="t.topic_slug">
@@ -239,7 +239,7 @@
       </template>
     </section>
 
-    <!-- Рейтинг -->
+    <!-- рейтинг -->
     <section x-show="tab === 'leaderboard'" x-cloak class="fade-enter space-y-4">
       <div class="flex gap-1 p-1 card rounded-xl">
         <button @click="lbTab = 'exp'" class="flex-1 py-2 rounded-lg text-xs font-medium transition"
@@ -277,7 +277,7 @@
       </div>
     </section>
 
-    <!-- Ошибки -->
+    <!-- ошибки -->
     <section x-show="tab === 'mistakes'" x-cloak class="fade-enter space-y-4">
       <div class="flex items-center justify-between gap-2">
         <h3 class="section-title mb-0">Работа над ошибками</h3>
@@ -349,7 +349,7 @@
       </div>
     </section>
 
-    <!-- Ещё: ачивки и поддержка -->
+    <!-- еще -->
     <section x-show="tab === 'more'" x-cloak class="fade-enter space-y-4">
       <h3 class="section-title">Ачивки</h3>
       <div class="grid grid-cols-3 gap-3">

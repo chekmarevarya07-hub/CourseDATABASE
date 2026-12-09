@@ -7,7 +7,7 @@ from .models import (
     UserTopicProgress, UserAnswer, UserActivity
 )
 
-# Базовые очки опыта за правильный ответ в зависимости от сложности вопроса
+# базовые очки опыта за правильный ответ
 EXP_BY_DIFFICULTY = {
     1: 10,  # Trainee
     2: 20,  # Junior-
@@ -16,7 +16,7 @@ EXP_BY_DIFFICULTY = {
     5: 75,  # Middle
 }
 
-# Пороги опыта для глобального уровня (ранга) пользователя
+# лороги опыта для глобального уровня
 GLOBAL_RANK_THRESHOLDS = [
     (5, 3000),  # Middle
     (4, 1500),  # Junior+
@@ -27,7 +27,6 @@ GLOBAL_RANK_THRESHOLDS = [
 
 
 def calculate_global_level(exp: int) -> int:
-    """Пересчитывает глобальный уровень пользователя по накопленному EXP."""
     for level, threshold in GLOBAL_RANK_THRESHOLDS:
         if exp >= threshold:
             return level
@@ -35,10 +34,6 @@ def calculate_global_level(exp: int) -> int:
 
 
 def update_user_streak(user: User, today=None) -> dict:
-    """
-    Логика обновления стриков и автоматического применения «заморозки» (streak_shields).
-    Вызывается при первом ответе пользователя за день.
-    """
     if today is None:
         today = timezone.now().date()
 
@@ -50,18 +45,14 @@ def update_user_streak(user: User, today=None) -> dict:
         delta_days = (today - user.last_active_at).days
 
         if delta_days == 0:
-            # Уже проявлял активность сегодня — стрик не меняется
             pass
         elif delta_days == 1:
-            # Активность на следующий день подряд — увеличиваем стрик
             user.current_streak += 1
         elif delta_days == 2 and user.streak_shields > 0:
-            # Пропущен ровно 1 день, но есть заморозка
             user.streak_shields -= 1
             user.current_streak += 1
             shield_used = True
         else:
-            # Пропуск более 1 дня (или нет заморозок) — сброс стрика
             user.current_streak = 1
 
     if user.current_streak > user.max_streak:
@@ -78,12 +69,6 @@ def update_user_streak(user: User, today=None) -> dict:
 
 
 def select_adaptive_question(user: User, topic: Topic) -> Question | None:
-    """
-    Алгоритм подбора вопроса:
-    1. Определяет текущий уровень пользователя в выбранной теме.
-    2. Исключает все вопросы, на которые пользователь уже отвечал сегодня.
-    3. Выбирает случайный вопрос соответствующего уровня сложности.
-    """
     progress, _ = UserTopicProgress.objects.get_or_create(user=user, topic=topic)
     today = timezone.now().date()
 
@@ -113,16 +98,10 @@ def select_adaptive_question(user: User, topic: Topic) -> Question | None:
 
 @transaction.atomic
 def process_user_answer(user: User, question: Question, selected_option: QuestionOption) -> dict:
-    """
-    Обрабатывает ответ пользователя в адаптивном тренажере (алгоритм N=2):
-    - При 2 верных ответах подряд: current_level + 1 (максимум 5)
-    - При 2 неверных ответах подряд: current_level - 1 (минимум 1)
-    - Начисляет EXP, обновляет глобальный ранг, календарь активности (Heatmap) и стрик.
-    """
     is_correct = selected_option.is_correct
     today = timezone.now().date()
 
-    # 1. Сохраняем ответ в историю
+    # сохраняем ответ в историю
     UserAnswer.objects.create(
         user=user,
         question=question,
@@ -130,7 +109,7 @@ def process_user_answer(user: User, question: Question, selected_option: Questio
         is_correct=is_correct
     )
 
-    # 2. Обновляем прогресс по теме и адаптивный уровень (N = 2)
+    # обновляем прогресс по теме и адаптивный уровень
     progress, _ = UserTopicProgress.objects.select_for_update().get_or_create(
         user=user,
         topic=question.topic
@@ -160,17 +139,17 @@ def process_user_answer(user: User, question: Question, selected_option: Questio
 
     progress.save()
 
-    # 3. Начисление опыта (EXP) и пересчет глобального ранга
+    # начисление опыта и пересчет уровня
     exp_gained = EXP_BY_DIFFICULTY.get(question.difficulty, 10) if is_correct else 0
     if exp_gained > 0:
         user.exp += exp_gained
         user.global_level = calculate_global_level(user.exp)
         user.save(update_fields=['exp', 'global_level'])
 
-    # 4. Обновление стрика
+    # обновление стрика
     streak_info = update_user_streak(user, today=today)
 
-    # 5. Запись в таблицу дневной активности (для Heatmap и недельного спринта)
+    # запись в таблицу дневной активности
     activity, _ = UserActivity.objects.get_or_create(user=user, activity_date=today)
     activity.answers_count += 1
     activity.exp_earned += exp_gained
@@ -188,10 +167,6 @@ def process_user_answer(user: User, question: Question, selected_option: Questio
 
 
 def update_achievements(user):
-    """
-    Проверяет условия достижений и выдает пользователю новые.
-    Достижение выдается один раз (запись в user_achievements), опыт за него начисляется сразу.
-    """
     from .models import Achievement, UserAchievement, UserTopicProgress, UserAnswer, Topic, MockInterview
 
     progress = {p.topic.slug: p for p in UserTopicProgress.objects.filter(user=user).select_related('topic')}

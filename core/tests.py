@@ -14,7 +14,6 @@ from .telegram_auth import validate_telegram_init_data
 
 
 class LevelAndStreakTests(TestCase):
-    """Ранги по опыту и стрики с заморозками."""
 
     def test_global_level(self):
         self.assertEqual(calculate_global_level(0), 1)
@@ -60,7 +59,6 @@ class LevelAndStreakTests(TestCase):
 
 
 class AdaptiveTests(TestCase):
-    """Адаптивный алгоритм N=2 и начисление опыта."""
 
     def setUp(self):
         self.user = User.objects.create(telegram_id=42)
@@ -133,7 +131,6 @@ class AdaptiveTests(TestCase):
 
 
 class TelegramAuthTests(TestCase):
-    """Проверка подписи initData."""
     TOKEN = '123456:TEST'
 
     def make_init_data(self, token, user_id=777):
@@ -159,7 +156,6 @@ class TelegramAuthTests(TestCase):
 
 @override_settings(DEBUG=True)
 class ApiTests(APITestCase):
-    """Проверка эндпоинтов REST API."""
 
     def setUp(self):
         self.headers = {'HTTP_X_TELEGRAM_ID': '100001'}
@@ -209,7 +205,6 @@ class ApiTests(APITestCase):
 
 @override_settings(DEBUG=True)
 class AchievementsTests(APITestCase):
-    """Достижения выдаются только при выполнении условия."""
 
     def setUp(self):
         Achievement.objects.create(code='first_step', title='Первый шаг', description='-', exp_reward=10)
@@ -230,7 +225,6 @@ class AchievementsTests(APITestCase):
 
 @override_settings(DEBUG=False)
 class ProductionTests(APITestCase):
-    """В рабочем режиме без подписи Telegram доступа нет."""
 
     def test_no_auth(self):
         response = self.client.get('/api/user/profile')

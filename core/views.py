@@ -97,13 +97,6 @@ class TopicsProgressView(BaseTMAView):
 
 
 class LeaderboardView(BaseTMAView):
-    """
-    5. GET /api/leaderboard — Топ-50 пользователей по:
-       - общему EXP (top_exp),
-       - недельному спринту (weekly_sprint),
-       - стрикам (top_streaks)
-       + место текущего пользователя в каждом рейтинге.
-    """
     def get(self, request):
         current_user = self.get_Authenticated_user(request)
         week_ago = timezone.now().date() - timedelta(days=7)
@@ -116,7 +109,7 @@ class LeaderboardView(BaseTMAView):
         ]
         user_exp_rank = User.objects.filter(exp__gt=current_user.exp).count() + 1
 
-        # 2. Топ-50 по недельному спринту (сумма EXP за последние 7 дней)
+        # топ 50 по недельному прохождению
         weekly_qs = (
             UserActivity.objects
             .filter(activity_date__gte=week_ago)
@@ -132,7 +125,6 @@ class LeaderboardView(BaseTMAView):
             user=current_user, activity_date__gte=week_ago
         ).aggregate(total=Sum('exp_earned'))['total'] or 0
 
-        # 3. Топ-50 по длительности текущего стрика
         top_streak_qs = User.objects.order_by('-current_streak', '-exp')[:50]
         top_streaks = [
             {"rank": idx + 1, "telegram_id": u.telegram_id, "username": u.username, "current_streak": u.current_streak}
@@ -153,7 +145,6 @@ class LeaderboardView(BaseTMAView):
 
 
 class SupportTicketCreateView(BaseTMAView):
-    """6. POST /api/support/ticket — Отправка отчёта об ошибке или обращения в техподдержку."""
     def post(self, request):
         user = self.get_Authenticated_user(request)
         serializer = SupportTicketSerializer(data=request.data)
@@ -164,7 +155,7 @@ class SupportTicketCreateView(BaseTMAView):
 
 
 class NextQuestionView(BaseTMAView):
-    """7. GET /api/questions/next?topic=python — Следующий вопрос по адаптивному алгоритму."""
+    """следующий вопрос по адаптивному алгоритму"""
     def get(self, request):
         user = self.get_Authenticated_user(request)
         slug = request.query_params.get('topic')
@@ -182,7 +173,7 @@ class NextQuestionView(BaseTMAView):
 
 
 class AnswerQuestionView(BaseTMAView):
-    """8. POST /api/questions/answer — Проверка ответа, начисление EXP, уровень (N=2) и стрик."""
+    "проверка ответа"
     def post(self, request):
         user = self.get_Authenticated_user(request)
         question_id = request.data.get('question_id')
@@ -194,14 +185,14 @@ class AnswerQuestionView(BaseTMAView):
         if question is None:
             return Response({"error": "Вопрос не найден"}, status=status.HTTP_404_NOT_FOUND)
 
-        # Проверяем, что выбранный вариант относится именно к этому вопросу
+        # проверяем, что выбранный вариант относится именно к этому вопросу
         option = QuestionOption.objects.filter(id=option_id, question=question).first()
         if option is None:
             return Response({"error": "Вариант ответа не относится к этому вопросу"}, status=status.HTTP_400_BAD_REQUEST)
 
         result = process_user_answer(user, question, option)
 
-        # Добавляем правильный вариант, чтобы клиент мог его подсветить
+        # добавляем правильный вариант, чтобы клиент мог его подсветить
         correct_option = question.options.filter(is_correct=True).first()
         result['correct_option_id'] = correct_option.id if correct_option else None
         result['total_exp'] = user.exp
@@ -210,7 +201,7 @@ class AnswerQuestionView(BaseTMAView):
 
 
 class AchievementsView(BaseTMAView):
-    """9. GET /api/achievements — Список достижений и какие из них получены пользователем."""
+    "список достижений, какие получены пользователем"
     def get(self, request):
         user = self.get_Authenticated_user(request)
         update_achievements(user)

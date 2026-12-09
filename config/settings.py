@@ -21,23 +21,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-# Секретные данные берем из переменных окружения (пример в файле .env.example),
-# если переменной нет - используется значение для локальной разработки
+# Секретные данные берем из переменных окружения
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-n3(ih4q)f2ni)3@kt98%9v)f84hizluoazlscur+o60rqt(3te')
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
-# Адреса, по которым можно обращаться к серверу (через запятую).
-# Для туннеля добавьте его адрес, например: 127.0.0.1,localhost,abcd.ngrok-free.app
+# Адреса, по которым можно обращаться к серверу
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
-
-# С каких сайтов фронтенд может обращаться к API (через запятую), * - с любых
 CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', '*').split(',')
-
-# Токен Telegram-бота от @BotFather (нужен для проверки подписи initData)
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN') or os.environ.get('BOT_TOKEN', '')
 
 
