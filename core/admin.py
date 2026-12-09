@@ -11,9 +11,6 @@ admin.site.site_header = "DevSprint — администрирование"
 admin.site.site_title = "DevSprint"
 admin.site.index_title = "Управление данными бота-тренажёра"
 
-
-# ---------- Учебный контент ----------
-
 @admin.register(Topic)
 class TopicAdmin(admin.ModelAdmin):
     list_display = ('id', 'slug', 'name')
@@ -37,9 +34,6 @@ class QuestionAdmin(admin.ModelAdmin):
     @admin.display(description='Текст вопроса')
     def short_text(self, obj):
         return obj.text[:80]
-
-
-# ---------- Пользователи Telegram и их прогресс ----------
 
 @admin.register(User)
 class TelegramUserAdmin(admin.ModelAdmin):
@@ -72,9 +66,6 @@ class UserActivityAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'user__telegram_id')
     date_hierarchy = 'activity_date'
 
-
-# ---------- Тестовые собеседования ----------
-
 class MockInterviewQuestionInline(admin.TabularInline):
     model = MockInterviewQuestion
     extra = 0
@@ -87,9 +78,6 @@ class MockInterviewAdmin(admin.ModelAdmin):
     search_fields = ('user__username', 'user__telegram_id')
     inlines = [MockInterviewQuestionInline]
 
-
-# ---------- Достижения ----------
-
 @admin.register(Achievement)
 class AchievementAdmin(admin.ModelAdmin):
     list_display = ('code', 'title', 'exp_reward', 'icon_name')
@@ -101,9 +89,6 @@ class UserAchievementAdmin(admin.ModelAdmin):
     list_display = ('user', 'achievement', 'earned_at')
     list_filter = ('achievement',)
     search_fields = ('user__username', 'user__telegram_id')
-
-
-# ---------- Обращения в поддержку ----------
 
 @admin.register(SupportTicket)
 class SupportTicketAdmin(admin.ModelAdmin):
