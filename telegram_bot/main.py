@@ -116,14 +116,17 @@ async def main() -> None:
     )
     scheduler.start()
 
-    http_runner = await start_http_server()
+    http_runner = None
+    if os.getenv("BOT_HTTP_SERVER") == "1":
+        http_runner = await start_http_server()
 
     try:
         await dp.start_polling(bot)
     finally:
         if scheduler.running:
             scheduler.shutdown(wait=False)
-        await http_runner.cleanup()
+        if http_runner:
+            await http_runner.cleanup()
         await bot.session.close()
 
 

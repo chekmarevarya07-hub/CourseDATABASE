@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django.urls import path
+from django.conf import settings
+from django.http import FileResponse
 from core.views import (
     TelegramAuthView,
     UserProfileView,
@@ -12,7 +14,15 @@ from core.views import (
     AchievementsView,
 )
 
+def tma_index(request):
+    return FileResponse(
+        open(settings.BASE_DIR / 'tma' / 'index.html', 'rb'),
+        content_type='text/html',
+    )
+
 urlpatterns = [
+    path('', tma_index),
+    path('tma/', tma_index),
     path('admin/', admin.site.urls),
     path('api/auth/telegram', TelegramAuthView.as_view(), name='auth-telegram'),
     path('api/user/profile', UserProfileView.as_view(), name='user-profile'),
@@ -24,3 +34,8 @@ urlpatterns = [
     path('api/questions/answer', AnswerQuestionView.as_view(), name='questions-answer'),
     path('api/achievements', AchievementsView.as_view(), name='achievements'),
 ]
+
+
+
+
+
