@@ -82,6 +82,8 @@
 
   <main class="px-4 pt-4 space-y-4">
 
+    <div x-show="authError" x-cloak class="card !border-danger p-3 text-xs text-danger" x-text="authError"></div>
+
     <!-- Главная -->
     <section x-show="tab === 'home'" x-cloak class="fade-enter space-y-4">
       <div class="card p-4">
@@ -349,13 +351,16 @@
 
     <!-- Ещё: ачивки и поддержка -->
     <section x-show="tab === 'more'" x-cloak class="fade-enter space-y-4">
-      <h3 class="section-title">Ачивки</h3>
+      <div class="flex items-center justify-between">
+        <h3 class="section-title mb-0">Ачивки</h3>
+        <button type="button" @click="fetchAchievements()" class="text-[11px] text-accent">Обновить</button>
+      </div>
       <div class="grid grid-cols-3 gap-3">
         <template x-for="a in achievements" :key="a.code">
-          <div class="card p-3 text-center" :class="a.earned ? '!border-accent' : 'opacity-50'">
+          <div class="card p-3 text-center" :class="a.earned ? '!border-accent' : 'opacity-50'" :title="a.description || ''">
             <svg class="w-6 h-6 mx-auto mb-1.5" :class="a.earned ? 'text-accent' : 'text-muted'"
                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                 viewBox="0 0 24 24" x-html="icons[a.icon]"></svg>
+                 viewBox="0 0 24 24" x-html="icons[a.icon_name] || icons[a.icon] || icons.star"></svg>
             <p class="text-[11px] font-medium leading-tight" x-text="a.title"></p>
             <p class="text-[9px] text-muted mt-0.5" x-text="a.earned ? 'Получено' : 'Не получено'"></p>
           </div>
@@ -399,7 +404,7 @@
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v5M12 16h.01"/></svg>
         <span class="text-[10px]">Ошибки</span>
       </button>
-      <button @click="tab = 'more'" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'more' && 'active'">
+      <button @click="openMore()" class="nav-item flex flex-col items-center gap-0.5 px-2.5 py-1" :class="tab === 'more' && 'active'">
         <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
         <span class="text-[10px]">Ещё</span>
       </button>
@@ -414,14 +419,28 @@
     const ICONS = {
       flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
       bolt: '<path d="M13 10V3L4 14h7v7l9-11h-7z"/>',
+      zap: '<path d="M13 10V3L4 14h7v7l9-11h-7z"/>',
       calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
       code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
       database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
       check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+      'check-circle': '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
       star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
       target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
       grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     };
+
+    const DEFAULT_ACHIEVEMENTS = [
+      { code: 'first_step', title: 'Первый шаг', icon_name: 'flag', earned: false },
+      { code: 'week_streak', title: 'Неделя подряд', icon_name: 'zap', earned: false },
+      { code: 'month_streak', title: 'Месяц подряд', icon_name: 'calendar', earned: false },
+      { code: 'python_middle', title: 'Python Middle', icon_name: 'code', earned: false },
+      { code: 'sql_master', title: 'SQL Master', icon_name: 'database', earned: false },
+      { code: 'interview_passed', title: 'Прошёл собес', icon_name: 'check-circle', earned: false },
+      { code: 'exp_1000', title: '1000 EXP', icon_name: 'star', earned: false },
+      { code: 'perfect_10', title: '10 из 10', icon_name: 'target', earned: false },
+      { code: 'all_topics', title: 'Все темы', icon_name: 'grid', earned: false },
+    ];
 
     // дата в локальном часовом поясе
     function dateKey(d) {
@@ -441,6 +460,7 @@
     function app() {
       return {
         loading: true,
+        authError: '',
         tab: 'home',
         lbTab: 'exp',
         profile: {},
@@ -449,6 +469,10 @@
         heatmapWeeks: [],
         heatmapTotal: '',
         leaderboard: { top_exp: [], weekly_sprint: [], top_streaks: [], current_user_ranks: {} },
+        mistakesSummary: { total_mistakes: 0, unique_questions: 0, by_topic: [] },
+        mistakes: [],
+        mistakesLoading: false,
+        mistakesTopic: '',
         chart: null,
         ticket: { subject: '', message: '' },
         ticketSending: false,
@@ -457,17 +481,7 @@
         icons: ICONS,
         // от пустого дня к самому активному
         heatColors: ['#262626', '#3C2A5A', '#5E3C95', '#7D4CBB', '#9B5CFF'],
-        achievements: [
-          { code: 'first_answer', title: 'Первый шаг', icon: 'flag', earned: false },
-          { code: 'streak_7', title: 'Неделя подряд', icon: 'bolt', earned: false },
-          { code: 'streak_30', title: 'Месяц подряд', icon: 'calendar', earned: false },
-          { code: 'python_mid', title: 'Python Middle', icon: 'code', earned: false },
-          { code: 'sql_master', title: 'SQL Master', icon: 'database', earned: false },
-          { code: 'interview_pass', title: 'Прошёл собес', icon: 'check', earned: false },
-          { code: 'exp_1000', title: '1000 EXP', icon: 'star', earned: true },
-          { code: 'perfect_10', title: '10 из 10', icon: 'target', earned: false },
-          { code: 'all_topics', title: 'Все темы', icon: 'grid', earned: false },
-        ],
+        achievements: [...DEFAULT_ACHIEVEMENTS],
 
         get expProgress() {
           // уровень каждые 500 EXP
@@ -507,16 +521,31 @@
             tg.setHeaderColor('#141414');
             tg.setBackgroundColor('#080808');
           }
+
+          // Сразу подставляем базовые данные из Telegram WebApp, пока грузится API
+          const unsafeUser = tg?.initDataUnsafe?.user;
+          if (unsafeUser) {
+            this.profile = {
+              ...this.profile,
+              first_name: unsafeUser.first_name || this.profile.first_name,
+              username: unsafeUser.username || this.profile.username,
+            };
+          }
+
           try {
             await Promise.all([
               this.fetchProfile(),
               this.fetchTopics(),
               this.fetchHeatmap(),
               this.fetchLeaderboard(),
+              this.fetchAchievements(),
               this.fetchMistakesSummary(),
             ]);
           } catch (e) {
             console.error('API error', e);
+            if (!tg?.initData) {
+              this.authError = 'Откройте Mini App через кнопку бота в Telegram';
+            }
           } finally {
             this.loading = false;
             this.buildHeatmap();
@@ -526,16 +555,40 @@
         async api(path, options = {}) {
           const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
           const initData = window.Telegram?.WebApp?.initData;
-          if (initData) headers['X-Telegram-Init-Data'] = initData;
+          if (initData) {
+            headers['Authorization'] = `tma ${initData}`;
+          }
           const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try {
+              const errData = await res.json();
+              if (errData?.detail || errData?.error) detail = errData.detail || errData.error;
+            } catch (_) {}
+            throw new Error(detail);
+          }
           return res.json();
         },
 
-        async fetchProfile() { this.profile = await this.api('/api/user/profile'); },
+        async fetchProfile() {
+          const data = await this.api('/api/user/profile');
+          this.profile = data;
+          this.authError = '';
+        },
         async fetchTopics() { this.topics = await this.api('/api/topics/progress'); },
         async fetchHeatmap() { this.heatmap = await this.api('/api/user/heatmap'); },
         async fetchLeaderboard() { this.leaderboard = await this.api('/api/leaderboard'); },
+
+        async fetchAchievements() {
+          try {
+            const list = await this.api('/api/achievements');
+            if (Array.isArray(list) && list.length > 0) {
+              this.achievements = list;
+            }
+          } catch (e) {
+            console.error('Achievements load error', e);
+          }
+        },
 
         async fetchMistakesSummary() {
           try {
@@ -562,6 +615,11 @@
           this.tab = 'mistakes';
           this.fetchMistakes();
           this.fetchMistakesSummary();
+        },
+
+        openMore() {
+          this.tab = 'more';
+          this.fetchAchievements();
         },
 
         openActivity() {

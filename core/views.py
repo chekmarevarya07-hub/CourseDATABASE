@@ -7,12 +7,12 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated
 
-from .models import User, Topic, Question, QuestionOption, UserActivity, UserTopicProgress
+from .models import User, Topic, Question, QuestionOption, UserActivity, UserTopicProgress, Achievement, UserAchievement
 from .serializers import (
     UserProfileSerializer, HeatmapItemSerializer,
     TopicProgressSerializer, SupportTicketSerializer, QuestionSerializer
 )
-from .services import select_adaptive_question, process_user_answer
+from .services import select_adaptive_question, process_user_answer, update_achievements
 from .telegram_auth import validate_telegram_init_data, TelegramMiniAppAuthentication
 
 
@@ -207,3 +207,27 @@ class AnswerQuestionView(BaseTMAView):
         result['total_exp'] = user.exp
         result['global_level'] = user.global_level
         return Response(result)
+
+
+class AchievementsView(BaseTMAView):
+    """9. GET /api/achievements — Список достижений и какие из них получены пользователем."""
+    def get(self, request):
+        user = self.get_Authenticated_user(request)
+        update_achievements(user)
+
+        earned = {
+            ua.achievement_id: ua.earned_at
+            for ua in UserAchievement.objects.filter(user=user)
+        }
+        data = []
+        for a in Achievement.objects.all().order_by('id'):
+            data.append({
+                "code": a.code,
+                "title": a.title,
+                "description": a.description,
+                "icon_name": a.icon_name,
+                "exp_reward": a.exp_reward,
+                "earned": a.id in earned,
+                "earned_at": earned.get(a.id),
+            })
+        return Response(data)

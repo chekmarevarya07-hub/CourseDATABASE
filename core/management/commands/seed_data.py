@@ -36,45 +36,39 @@ class Command(BaseCommand):
         QuestionOption.objects.get_or_create(question=q1, text="[1] и [1, 2]", is_correct=True)
         QuestionOption.objects.get_or_create(question=q1, text="[1] и [2]", is_correct=False)
 
-        # 3. Создание главного пользователя и участников лидерборда
-        main_user, _ = User.objects.update_or_create(
-            telegram_id=100001,
-            defaults={'username': 'varvara_lead', 'first_name': 'Варвара', 'exp': 1650, 'global_level': 4, 'current_streak': 12, 'max_streak': 15, 'streak_shields': 2}
-        )
-
-        # Прогресс по разным темам (например, Middle в Git, Junior в SQL)
-        levels = {'python': 4, 'sql': 2, 'django': 3, 'git': 5}
-        for slug, lvl in levels.items():
-            UserTopicProgress.objects.update_or_create(
-                user=main_user, topic=topics[slug],
-                defaults={'current_level': lvl, 'total_answered': 25, 'correct_answered': 18 + lvl}
+        # 2.1. Справочник достижений (такие же, как в мини-приложении)
+        achievements_data = [
+            ('first_step', 'Первый шаг', 'Ответить на первый вопрос', 'flag', 10),
+            ('week_streak', 'Неделя подряд', 'Заниматься 7 дней без перерыва', 'zap', 50),
+            ('month_streak', 'Месяц подряд', 'Заниматься 30 дней без перерыва', 'calendar', 200),
+            ('python_middle', 'Python Middle', 'Достичь уровня Middle по Python', 'code', 150),
+            ('sql_master', 'SQL Master', 'Достичь уровня Middle по SQL', 'database', 150),
+            ('interview_passed', 'Прошёл собес', 'Успешно пройти тестовое собеседование', 'check-circle', 100),
+            ('exp_1000', '1000 EXP', 'Набрать 1000 очков опыта', 'star', 50),
+            ('perfect_10', '10 из 10', 'Ответить верно на все вопросы собеседования', 'target', 150),
+            ('all_topics', 'Все темы', 'Ответить хотя бы на один вопрос по каждой теме', 'grid', 100),
+        ]
+        for code, title, desc, icon, reward in achievements_data:
+            Achievement.objects.update_or_create(
+                code=code, defaults={'title': title, 'description': desc, 'icon_name': icon, 'exp_reward': reward}
             )
 
-        # Календарь активности за последние 14 дней
-        today = timezone.now().date()
-        for i in range(14):
-            d = today - timedelta(days=i)
-            cnt = random.randint(3, 12)
-            UserActivity.objects.update_or_create(
-                user=main_user, activity_date=d,
-                defaults={'answers_count': cnt, 'exp_earned': cnt * 25}
-            )
+        # 3. Прогресс по темам и календарь активности для первого пользователя (если он уже есть в БД)
+        target_user = User.objects.order_by('id').first()
+        if target_user:
+            levels = {'python': 4, 'sql': 2, 'django': 3, 'git': 5}
+            for slug, lvl in levels.items():
+                UserTopicProgress.objects.update_or_create(
+                    user=target_user, topic=topics[slug],
+                    defaults={'current_level': lvl, 'total_answered': 25, 'correct_answered': 18 + lvl}
+                )
 
-        # Генерация 15 других пользователей для массовки в лидерборде
-        for i in range(2, 17):
-            u, _ = User.objects.update_or_create(
-                telegram_id=100000 + i,
-                defaults={
-                    'username': f'student_dev_{i}',
-                    'first_name': f'Участник {i}',
-                    'exp': random.randint(150, 3200),
-                    'global_level': random.randint(1, 5),
-                    'current_streak': random.randint(1, 20)
-                }
-            )
-            UserActivity.objects.update_or_create(
-                user=u, activity_date=today,
-                defaults={'answers_count': random.randint(2, 10), 'exp_earned': random.randint(50, 300)}
-            )
-
+            today = timezone.now().date()
+            for i in range(14):
+                d = today - timedelta(days=i)
+                cnt = random.randint(3, 12)
+                UserActivity.objects.update_or_create(
+                    user=target_user, activity_date=d,
+                    defaults={'answers_count': cnt, 'exp_earned': cnt * 25}
+                )
         self.stdout.write(self.style.SUCCESS("Демонстрационные данные успешно загружены!"))

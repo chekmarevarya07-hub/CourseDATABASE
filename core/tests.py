@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.test import APITestCase
 
-from .models import User, Topic, Question, QuestionOption, UserTopicProgress, UserActivity, SupportTicket
+from .models import User, Topic, Question, QuestionOption, UserTopicProgress, UserActivity, SupportTicket, Achievement
 from .services import calculate_global_level, update_user_streak, process_user_answer, select_adaptive_question
 from .telegram_auth import validate_telegram_init_data
 
@@ -205,6 +205,27 @@ class ApiTests(APITestCase):
         data = {'question_id': self.question.id, 'option_id': option.id}
         response = self.client.post('/api/questions/answer', data, format='json', **self.headers)
         self.assertEqual(response.status_code, 400)
+
+
+@override_settings(DEBUG=True)
+class AchievementsTests(APITestCase):
+    """Достижения выдаются только при выполнении условия."""
+
+    def setUp(self):
+        Achievement.objects.create(code='first_step', title='Первый шаг', description='-', exp_reward=10)
+        Achievement.objects.create(code='exp_1000', title='1000 EXP', description='-', exp_reward=50)
+
+    def test_new_user_has_no_achievements(self):
+        response = self.client.get('/api/achievements', HTTP_X_TELEGRAM_ID='555')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(any(a['earned'] for a in response.data))
+
+    def test_exp_1000_achievement(self):
+        User.objects.create(telegram_id=556, exp=1000)
+        response = self.client.get('/api/achievements', HTTP_X_TELEGRAM_ID='556')
+        earned = {a['code']: a['earned'] for a in response.data}
+        self.assertTrue(earned['exp_1000'])
+        self.assertFalse(earned['first_step'])
 
 
 @override_settings(DEBUG=False)

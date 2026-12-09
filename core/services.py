@@ -185,3 +185,36 @@ def process_user_answer(user: User, question: Question, selected_option: Questio
         "doc_url": question.doc_url if not is_correct else None,
         "streak": streak_info,
     }
+
+
+def update_achievements(user):
+    """
+    Проверяет условия достижений и выдает пользователю новые.
+    Достижение выдается один раз (запись в user_achievements), опыт за него начисляется сразу.
+    """
+    from .models import Achievement, UserAchievement, UserTopicProgress, UserAnswer, Topic, MockInterview
+
+    progress = {p.topic.slug: p for p in UserTopicProgress.objects.filter(user=user).select_related('topic')}
+    answered_topics = set(UserAnswer.objects.filter(user=user).values_list('question__topic', flat=True))
+
+    conditions = {
+        'first_step': UserAnswer.objects.filter(user=user).exists(),
+        'week_streak': user.max_streak >= 7,
+        'month_streak': user.max_streak >= 30,
+        'exp_1000': user.exp >= 1000,
+        'python_middle': 'python' in progress and progress['python'].current_level >= 5,
+        'sql_master': 'sql' in progress and progress['sql'].current_level >= 5,
+        'interview_passed': MockInterview.objects.filter(user=user, status='passed').exists(),
+        'perfect_10': MockInterview.objects.filter(user=user, score=10).exists(),
+        'all_topics': Topic.objects.exists() and Topic.objects.exclude(id__in=answered_topics).count() == 0,
+    }
+
+    earned_codes = set(UserAchievement.objects.filter(user=user).values_list('achievement__code', flat=True))
+    for code, done in conditions.items():
+        if done and code not in earned_codes:
+            achievement = Achievement.objects.filter(code=code).first()
+            if achievement:
+                UserAchievement.objects.create(user=user, achievement=achievement)
+                user.exp += achievement.exp_reward
+                user.global_level = calculate_global_level(user.exp)
+                user.save(update_fields=['exp', 'global_level'])

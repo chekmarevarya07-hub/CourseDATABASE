@@ -12,7 +12,6 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
-import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,18 +21,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
+# Секретные данные берем из переменных окружения (пример в файле .env.example),
+# если переменной нет - используется значение для локальной разработки
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-n3(ih4q)f2ni)3@kt98%9v)f84hizluoazlscur+o60rqt(3te')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
-# 1. Разрешаем домен Render и локальные адреса
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '.onrender.com']
-RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+# Адреса, по которым можно обращаться к серверу (через запятую).
+# Для туннеля добавьте его адрес, например: 127.0.0.1,localhost,abcd.ngrok-free.app
+ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
 
-# Токен Telegram-бота
+# С каких сайтов фронтенд может обращаться к API (через запятую), * - с любых
+CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', '*').split(',')
+
+# Токен Telegram-бота от @BotFather (нужен для проверки подписи initData)
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
 
 
@@ -48,10 +50,10 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'core',
-    'bot_preferences',
 ]
 
 MIDDLEWARE = [
+    'core.cors.SimpleCorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -84,28 +86,16 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-# 2. На Render берём DATABASE_URL, локально остаётся 127.0.0.1:5433
-DATABASE_URL = os.environ.get('DATABASE_URL')
-
-if DATABASE_URL:
-    DATABASES = {
-        'default': dj_database_url.parse(
-            DATABASE_URL,
-            conn_max_age=600,
-            ssl_require=True,
-        )
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'course_project_db',
+        'USER': 'postgres',
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'mysecretpassword'),
+        'HOST': '127.0.0.1',
+        'PORT': '5433',
     }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': 'course_project_db',
-            'USER': 'postgres',
-            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'mysecretpassword'),
-            'HOST': '127.0.0.1',
-            'PORT': '5433',
-        }
-    }
+}
 
 
 # Password validation

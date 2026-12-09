@@ -72,6 +72,10 @@ class TelegramMiniAppAuthentication(authentication.BaseAuthentication):
             return None
 
         init_data_raw = auth_header.split(' ', 1)[1]
+        if not init_data_raw:
+            raise exceptions.AuthenticationFailed("Пустой initData: Mini App нужно открывать через кнопку бота.")
+        if not settings.TELEGRAM_BOT_TOKEN:
+            raise exceptions.AuthenticationFailed("На сервере не задан TELEGRAM_BOT_TOKEN.")
         tg_user_data = validate_telegram_init_data(init_data_raw, settings.TELEGRAM_BOT_TOKEN)
 
         user, _ = User.objects.update_or_create(

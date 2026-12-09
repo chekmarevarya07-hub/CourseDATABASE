@@ -9,6 +9,7 @@ from core.views import (
     SupportTicketCreateView,
     NextQuestionView,
     AnswerQuestionView,
+    AchievementsView,
 )
 
 urlpatterns = [
@@ -21,4 +22,5 @@ urlpatterns = [
     path('api/support/ticket', SupportTicketCreateView.as_view(), name='support-ticket'),
     path('api/questions/next', NextQuestionView.as_view(), name='questions-next'),
     path('api/questions/answer', AnswerQuestionView.as_view(), name='questions-answer'),
+    path('api/achievements', AchievementsView.as_view(), name='achievements'),
 ]
