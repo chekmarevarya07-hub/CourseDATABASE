@@ -19,7 +19,6 @@ from keyboards.main_menu import main_menu
 
 router = Router()
 
-
 def create_mistake_keyboard(options, question_id):
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -30,9 +29,15 @@ def create_mistake_keyboard(options, question_id):
                 )
             ]
             for option in options
+        ] + [
+            [
+                InlineKeyboardButton(
+                    text="Завершить работу над ошибками",
+                    callback_data="mistakes_finish"
+                )
+            ]
         ]
     )
-
 
 async def send_mistake(message: Message, state: FSMContext, db_user):
     data = await state.get_data()
@@ -172,3 +177,15 @@ async def handle_mistake_answer(
         state,
         db_user
     )
+@router.callback_query(F.data == "mistakes_finish")
+async def finish_mistakes(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+
+    await callback.message.edit_reply_markup(reply_markup=None)
+
+    await callback.message.answer(
+        "Работа над ошибками завершена. Ты вернулась в главное меню.",
+        reply_markup=main_menu
+    )
+
+    await callback.answer()
