@@ -364,6 +364,18 @@
         </template>
       </div>
 
+      <h3 class="section-title pt-2">Администрирование</h3>
+      <div class="card p-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="font-medium text-sm">Панель Django Admin</p>
+          <p class="text-[11px] text-muted truncate">Вход под суперпользователем на Render</p>
+        </div>
+        <button type="button" @click="openAdmin()"
+                class="shrink-0 px-3.5 py-2 rounded-xl font-semibold text-xs text-white bg-accent transition active:opacity-80">
+          Открыть
+        </button>
+      </div>
+
       <h3 class="section-title pt-2">Поддержка</h3>
       <div class="card p-4 space-y-3">
         <input x-model="ticket.subject" type="text" placeholder="Тема обращения"
@@ -499,6 +511,16 @@
           if (this.lbTab === 'week') return `${u.weekly_exp || 0} EXP / нед.`;
           if (this.lbTab === 'streak') return `${u.current_streak || 0} дн.`;
           return `${u.exp || 0} EXP · Lvl ${u.level || '?'}`;
+        },
+
+        openAdmin() {
+          const url = `${API_BASE}/admin/`;
+          const tg = window.Telegram?.WebApp;
+          if (tg?.openLink) {
+            tg.openLink(url);
+          } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
         },
 
         async init() {

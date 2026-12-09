@@ -4,7 +4,9 @@ from asgiref.sync import sync_to_async
 from core.services import process_user_answer
 
 def get_question_data(user, topic_slug):
-    topic = Topic.objects.get(slug=topic_slug)
+    topic = Topic.objects.filter(slug=topic_slug).first()
+    if topic is None:
+        return None
     question = select_adaptive_question(user, topic)
     if question is None:
         return None
