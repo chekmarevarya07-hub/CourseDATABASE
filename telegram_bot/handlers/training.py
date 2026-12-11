@@ -13,6 +13,16 @@ from html import escape
 
 router = Router()
 
+def format_answer_options(options):
+    letters = ["А", "Б", "В", "Г", "Д", "Е"]
+    lines = []
+
+    for index, option in enumerate(options):
+        letter = letters[index] if index < len(letters) else str(index + 1)
+        lines.append(f"{letter}. {escape(str(option['text']))}")
+
+    return "\n".join(lines)
+
 @router.message(F.text == "Тренировка")
 async def open_training(message: Message, state: FSMContext):
     await state.clear()
@@ -52,6 +62,7 @@ async def choose_topic(message: Message, state: FSMContext, db_user):
     )
     await state.set_state(TrainingStates.answering_question)
     question_text = format_question(question, message.text)
+    question_text += "\n\n" + format_answer_options(question["options"])
 
     await message.answer(
         question_text,
@@ -166,6 +177,7 @@ async def next_training_question(
     await state.set_state(TrainingStates.answering_question)
 
     question_text = format_question(question, topic_slug.upper())
+    question_text += "\n\n" + format_answer_options(question["options"])
 
     await callback.message.answer(
         question_text,
