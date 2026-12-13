@@ -17,10 +17,10 @@ from core.views import (
     UserMistakesSummaryView,
 )
 
+
 def health(request):
     return HttpResponse("ok")
 
-urlpatterns += [path("health/", health)]
 
 def tma_index(request):
     return FileResponse(
@@ -32,6 +32,7 @@ def tma_index(request):
 urlpatterns = [
     path('', tma_index),
     path('tma/', tma_index),
+    path('health/', health, name='health'),
     path('admin/', admin.site.urls),
     path('api/auth/telegram', TelegramAuthView.as_view(), name='auth-telegram'),
     path('api/user/profile', UserProfileView.as_view(), name='user-profile'),
