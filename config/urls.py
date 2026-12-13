@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path
 from django.conf import settings
 from django.http import FileResponse
+from django.http import HttpResponse
 from core.views import (
     TelegramAuthView,
     UserProfileView,
@@ -16,6 +17,10 @@ from core.views import (
     UserMistakesSummaryView,
 )
 
+def health(request):
+    return HttpResponse("ok")
+
+urlpatterns += [path("health/", health)]
 
 def tma_index(request):
     return FileResponse(
